@@ -1,0 +1,37 @@
+name: Compile
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install toolchain and dependency
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls \
+            https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+          arduino-cli core update-index
+          arduino-cli core install rp2040:rp2040@5.6.1
+          arduino-cli lib install "Adafruit GFX Library@1.12.6"
+      - name: Compile examples
+        run: |
+          for name in BasicShapes RetroShowcase; do
+            arduino-cli compile --warnings all \
+              --fqbn rp2040:rp2040:pimoroni_plasma2350w \
+              --library . --build-path "build/$name" "examples/$name"
+          done
+          arduino-cli compile --warnings all \
+            --fqbn rp2040:rp2040:pimoroni_plasma2350w:ipbtstack=ipv4btcble \
+            --library . --build-path build/RadioLoadMonitor \
+            examples/RadioLoadMonitor
+      - name: Verify SRAM symbols
+        run: |
+          NM=$(find "$HOME/.arduino15/packages/rp2040/tools" \
+            -path '*/bin/arm-none-eabi-nm' | head -1)
+          NM="$NM" extras/verify-ram.sh \
+            build/BasicShapes/BasicShapes.ino.elf
