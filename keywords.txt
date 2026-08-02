@@ -1,0 +1,5 @@
+Interstate75DP3264S	KEYWORD1
+begin	KEYWORD2
+show	KEYWORD2
+requestFullResync	KEYWORD2
+readDiagnostics	KEYWORD2

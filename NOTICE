@@ -1,0 +1,26 @@
+Interstate75 DP3264S Panel Driver
+
+Modifications Copyright (C) 2026 Paul.
+
+This project is a panel-specific derivative of DMD_STM32:
+https://github.com/board707/DMD_STM32
+Base revision: 2e0ec2a5d4a2f2c8899b21b561b9802ae6fae7f9
+
+DMD_STM32 is Copyright (C) 2019-2026 Dmitry Dmitriev and contributors.
+It incorporates work descended from the Freetronics DMD library,
+Copyright (C) 2011 Marc Alexander, and credits RGB matrix techniques
+from Limor Fried and Phil Burgess for Adafruit Industries.
+
+The RP2040/SPWM starting point includes DMD_STM32 commit
+91e47234535a75b5aab1a3d8634a76889ae2022b and the upstream
+examples/STM32F4_RP2040/dmd_spwm_panel example. Other upstream credits
+include DMDSTM, Adafruit RGB-matrix-Panel, Adafruit GFX, PxMatrix and
+ESP32-HUB75-MatrixPanel-I2S-DMA.
+
+The 2026 modifications provide RP2350-specific PIO timing, a self-counting
+hardware row multiplexer, uninterrupted DP3264S frame updates, periodic W12
+synchronisation, frame-aligned VSYNC and RAM-resident critical paths.
+
+This software is distributed under the GNU General Public License,
+version 3 only. See LICENSE. Upstream and product names are used solely for
+attribution and compatibility identification; they do not imply endorsement.
