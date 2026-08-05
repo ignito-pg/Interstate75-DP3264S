@@ -32,6 +32,7 @@ bool DP3264SBackend::begin(uint8_t brightnessShift)
     if (instance_ != nullptr) return false;  // the exclusive ISR backend is singleton
     instance_ = this;
     if (!configurePioDma() || !configureHardwareMux()) {
+        releasePioDma();
         instance_ = nullptr;
         return false;
     }
@@ -70,38 +71,116 @@ PanelDiagnostics DP3264SBackend::readDiagnostics(bool resetMinimum)
 
 bool DP3264SBackend::configurePioDma()
 {
-    const int data = pio_claim_unused_sm(pio_, false);
-    const int latch = pio_claim_unused_sm(pio_, false);
-    const int count = pio_claim_unused_sm(pio_, false);
-    if (data < 0 || latch < 0 || count < 0) return false;
+    int data = -1;
+    int latch = -1;
+    int count = -1;
+    bool dataProgramAdded = false;
+    bool latchProgramAdded = false;
+    bool countProgramAdded = false;
+
+    const auto cleanup = [&]() {
+        if (count >= 0) {
+            pio_sm_set_enabled(pio_, static_cast<uint>(count), false);
+            if (countProgramAdded) {
+                pio_remove_program(pio_, &clock_cnt2_program,
+                                   clockCountProgramOffset_);
+            }
+            pio_sm_unclaim(pio_, static_cast<uint>(count));
+        }
+        if (latch >= 0) {
+            pio_sm_set_enabled(pio_, static_cast<uint>(latch), false);
+            if (latchProgramAdded) {
+                pio_remove_program(pio_, &clock_latches_program,
+                                   clockLatchProgramOffset_);
+            }
+            pio_sm_unclaim(pio_, static_cast<uint>(latch));
+        }
+        if (data >= 0) {
+            pio_sm_set_enabled(pio_, static_cast<uint>(data), false);
+            if (dataProgramAdded) {
+                pio_remove_program(pio_, &dmd_out_spwm_program,
+                                   dataProgramOffset_);
+            }
+            pio_sm_unclaim(pio_, static_cast<uint>(data));
+        }
+    };
+
+    data = pio_claim_unused_sm(pio_, false);
+    latch = pio_claim_unused_sm(pio_, false);
+    count = pio_claim_unused_sm(pio_, false);
+    if (data < 0 || latch < 0 || count < 0) {
+        cleanup();
+        return false;
+    }
     dataSm_ = static_cast<uint8_t>(data);
     clockLatchSm_ = static_cast<uint8_t>(latch);
     clockCountSm_ = static_cast<uint8_t>(count);
 
     const int dataDivider = 1 + kCyclesPerMicrosecond / (kMaxClockMhz * 5);
+    if (!pio_can_add_program(pio_, &dmd_out_spwm_program)) {
+        cleanup();
+        return false;
+    }
     dataProgramOffset_ = pio_add_program(pio_, &dmd_out_spwm_program);
+    dataProgramAdded = true;
     dataConfig_ = dmd_out_spwm_program_init(pio_, dataSm_, dataProgramOffset_, dataDivider,
                                              kRed0Pin, kDataPinCount, kLatchPin, kClockPin);
     const int latchDivider = 3 * dataDivider;
+    if (!pio_can_add_program(pio_, &clock_latches_program)) {
+        cleanup();
+        return false;
+    }
     clockLatchProgramOffset_ = pio_add_program(pio_, &clock_latches_program);
+    latchProgramAdded = true;
     clockLatchConfig_ = clock_latches_prg_init(pio_, clockLatchSm_, clockLatchProgramOffset_,
                                                 latchDivider, kLatchPin, kClockPin);
+    if (!pio_can_add_program(pio_, &clock_cnt2_program)) {
+        cleanup();
+        return false;
+    }
     clockCountProgramOffset_ = pio_add_program(pio_, &clock_cnt2_program);
+    countProgramAdded = true;
     clockCountConfig_ = dmd_clk_cnt_program_init(pio_, clockCountSm_, clockCountProgramOffset_,
                                                    1, kClockPin, kRowPin);
-    pio_set_irq0_source_enabled(pio_, pis_interrupt0, true);
-    irq_set_exclusive_handler(PIO0_IRQ_0, scanIsr);
-    irq_set_enabled(PIO0_IRQ_0, true);
 
     dmaChannel_ = dma_claim_unused_channel(false);
-    if (dmaChannel_ < 0) return false;
+    if (dmaChannel_ < 0) {
+        cleanup();
+        return false;
+    }
     dmaConfig_ = dma_channel_get_default_config(dmaChannel_);
     channel_config_set_transfer_data_size(&dmaConfig_, DMA_SIZE_8);
     channel_config_set_read_increment(&dmaConfig_, true);
     channel_config_set_dreq(&dmaConfig_, dataSm_ + DREQ_PIO0_TX0);
     channel_config_set_ring(&dmaConfig_, false, 4);
     dma_channel_configure(dmaChannel_, &dmaConfig_, &pio0_hw->txf[dataSm_], nullptr, Width, false);
+    pio_set_irq0_source_enabled(pio_, pis_interrupt0, true);
+    irq_set_exclusive_handler(PIO0_IRQ_0, scanIsr);
+    irq_set_enabled(PIO0_IRQ_0, true);
+    pioDmaConfigured_ = true;
     return true;
+}
+
+void DP3264SBackend::releasePioDma()
+{
+    if (!pioDmaConfigured_) return;
+    irq_set_enabled(PIO0_IRQ_0, false);
+    pio_set_irq0_source_enabled(pio_, pis_interrupt0, false);
+    if (dmaChannel_ >= 0) {
+        dma_channel_abort(dmaChannel_);
+        dma_channel_unclaim(dmaChannel_);
+        dmaChannel_ = -1;
+    }
+    pio_sm_set_enabled(pio_, clockCountSm_, false);
+    pio_sm_set_enabled(pio_, clockLatchSm_, false);
+    pio_sm_set_enabled(pio_, dataSm_, false);
+    pio_remove_program(pio_, &clock_cnt2_program, clockCountProgramOffset_);
+    pio_remove_program(pio_, &clock_latches_program, clockLatchProgramOffset_);
+    pio_remove_program(pio_, &dmd_out_spwm_program, dataProgramOffset_);
+    pio_sm_unclaim(pio_, clockCountSm_);
+    pio_sm_unclaim(pio_, clockLatchSm_);
+    pio_sm_unclaim(pio_, dataSm_);
+    pioDmaConfigured_ = false;
 }
 
 bool DP3264SBackend::configureHardwareMux()

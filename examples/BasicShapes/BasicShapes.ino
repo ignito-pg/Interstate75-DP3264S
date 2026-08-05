@@ -14,7 +14,7 @@ void loop()
 
 void setup1()
 {
-    panel.begin();
+    if (!panel.begin()) while (true) delay(1000);
 
     const uint16_t black = panel.Color888(0, 0, 0);
     const uint16_t white = panel.Color888(255, 255, 255);

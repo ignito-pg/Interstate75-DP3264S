@@ -1754,7 +1754,7 @@ void loop()
 
 void setup1()
 {
-    panel.begin();
+    if (!panel.begin()) while (true) delay(1000);
 
     for (int i = 0; i < 256; ++i) {
         sineTable[i] = static_cast<int8_t>(

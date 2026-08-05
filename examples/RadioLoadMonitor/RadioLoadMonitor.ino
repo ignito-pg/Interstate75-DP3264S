@@ -273,7 +273,7 @@ void renderMetrics(const Metrics &metrics)
 
 void setup1()
 {
-    panel.begin();
+    if (!panel.begin()) while (true) delay(1000);
     panel.setTextWrap(false);
 }
 

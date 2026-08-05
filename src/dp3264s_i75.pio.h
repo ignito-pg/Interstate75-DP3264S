@@ -1,3 +1,5 @@
+#pragma once
+
 // PIO programs used by the Interstate 75 W / DP3264S backend.
 enum sm_pin_type {IN_PINS = 0, OUT_PINS, SET_PINS, SIDE_PINS };
 

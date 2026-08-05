@@ -8,8 +8,8 @@
 namespace dp3264s_frame_encoder {
 namespace {
 
-// DMD_Config.h enables DIRECT_OUTPUT. Its clock/data packing reserves bit 6
-// in every native byte, including black pixels.
+// The retained RP2350 wire format reserves bit 6 in every native byte,
+// including black pixels. The six physical RGB outputs consume bits 0..5.
 constexpr uint8_t kOutputMask = 0x40;
 
 }  // namespace
@@ -34,8 +34,7 @@ bool encode(const uint16_t *rgb565, std::size_t stride, uint8_t *output,
 
         for (std::size_t x = 0; x < kWidth; ++x) {
             const uint16_t color = source[x];
-            // This is DMD_RGB_BASE::extractColors() with its default RGB
-            // channel order: reduce RGB565 to the panel's RGB444 precision.
+            // Reduce standard RGB565 to the panel's RGB444 precision.
             const uint8_t red = static_cast<uint8_t>(color >> 12);
             const uint8_t green = static_cast<uint8_t>((color >> 7) & 0x0f);
             const uint8_t blue = static_cast<uint8_t>((color >> 1) & 0x0f);

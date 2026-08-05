@@ -42,6 +42,7 @@ private:
 
     bool configurePioDma();
     bool configureHardwareMux();
+    void releasePioDma();
     void initializeChip();
     void __not_in_flash_func(loadConfigRegister)();
     void __not_in_flash_func(initMux)();
@@ -103,6 +104,7 @@ private:
     pio_sm_config clockCountConfig_{};
     int dmaChannel_ = -1;
     dma_channel_config dmaConfig_{};
+    bool pioDmaConfigured_ = false;
 
     PIO hwMuxPio_ = nullptr;
     uint8_t hwMuxSm_ = 0;
