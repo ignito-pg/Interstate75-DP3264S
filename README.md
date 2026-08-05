@@ -12,7 +12,7 @@ This is not a generic HUB75 library. It packages the PIO, DMA, row-mux and
 frame-latch work needed to keep this panel stable while the other RP2350 core
 is busy.
 
-## Why this fork exists
+## Why this driver exists
 
 The DP3264S is an S-PWM panel driver: the panel stores greyscale data itself
 and needs an uninterrupted ROW/OE clock train. Generic examples that call
@@ -20,7 +20,7 @@ and needs an uninterrupted ROW/OE clock train. Generic examples that call
 RP2350 under WiFi and flash (XIP) contention showed up as flicker, row
 rotation, colour patches, tearing and brightness dips.
 
-This fork instead provides:
+This focused RP2350 backend instead provides:
 
 - a PIO state machine that drives the five row-address pins from the panel's
   own ROW pulses, so the external mux cannot drift from the panel's counter;
@@ -86,7 +86,7 @@ void setup() {}
 void loop() { delay(1000); }
 
 void setup1() {
-    panel.begin();
+    if (!panel.begin()) return;
     panel.fillScreen(panel.Color888(0, 0, 0));
     panel.drawRect(0, 0, 128, 64, panel.Color888(255, 255, 255));
     panel.show();
@@ -97,10 +97,12 @@ void loop1() {
 }
 ```
 
-Drawing uses the Adafruit GFX API. `show()` uploads a new framebuffer; it is
-not a refresh tick, so call it only after the content changes. No refresh loop
-is required, but core 1 interrupts must stay enabled so the mux-wrap ISR can
-schedule W12 synchronisation.
+`Interstate75DP3264S` is a standard Adafruit `GFXcanvas16`: colours and the
+in-memory drawing surface are RGB565, and the normal cursor, font and `Print`
+APIs are available. `show()` converts and uploads the completed framebuffer;
+it is not a refresh tick, so call it only after the content changes. No refresh
+loop is required, but core 1 interrupts must stay enabled so the mux-wrap ISR
+can schedule W12 synchronisation.
 
 For a networked application, keep WiFi, HTTPS, filesystem access and `Serial`
 on core 0, and send complete frames to core 1 through a lock-free
@@ -131,8 +133,8 @@ arduino-cli compile \
 ## Compatibility limits
 
 - GPIO 0 through 13 are fixed by the Interstate 75 HUB75 connector.
-- The driver fills PIO0 instruction memory and uses all four state machines,
-  plus one SM on PIO1 (or PIO2 as fallback), two exclusive PIO IRQ handlers
+- The driver uses 29 of PIO0's 32 instruction words and three state machines,
+  plus one SM on PIO1 (or PIO2 as fallback), two exclusive PIO IRQ handlers,
   and one DMA channel.
 - Only one `Interstate75DP3264S` instance is supported.
 - Drawing and `show()` are core-1-only operations.
@@ -143,11 +145,17 @@ arduino-cli compile \
 
 ## Origin and license
 
-This library is a panel-specific fork of
+This library is a focused RP2350 derivative of
 [DMD_STM32](https://github.com/board707/DMD_STM32), based on revision
 [`2e0ec2a5`](https://github.com/board707/DMD_STM32/commit/2e0ec2a5d4a2f2c8899b21b561b9802ae6fae7f9)
-from release 1.2.11. It uses that project's RP2040/SPWM driver and its
-`dmd_spwm_panel` example as its starting point.
+from release 1.2.11. Its RP2040/SPWM driver and `dmd_spwm_panel` example were
+the starting point, but the generic DMD/STM32 hierarchy and unverified panel
+implementations are not part of this codebase.
+
+The backend boundary is intentionally small so that a separately verified
+panel protocol can be added later without changing the Adafruit GFX drawing
+surface. See [the standalone refactor plan](docs/STANDALONE_REFACTOR.md) for
+the extension and validation policy.
 
 DMD_STM32 was created by Dmitry Dmitriev and contributors, building on the
 Freetronics DMD library and the work credited in [NOTICE](NOTICE).

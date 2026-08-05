@@ -29,9 +29,23 @@ jobs:
             --fqbn rp2040:rp2040:pimoroni_plasma2350w:ipbtstack=ipv4btcble \
             --library . --build-path build/RadioLoadMonitor \
             examples/RadioLoadMonitor
+      - name: Run host frame-encoder tests
+        run: tests/run-frame-encoder-tests.sh
+      - name: Reject legacy target code
+        run: |
+          if rg -n '__STM32|STM32F[14]|stm_int\.h|#include [<"]DMD_' src; then
+            echo "legacy STM32/DMD implementation reference found in src" >&2
+            exit 1
+          fi
+      - name: Verify generated PIO instructions
+        run: |
+          PIOASM=$(find "$HOME/.arduino15/packages/rp2040/tools" \
+            -type f -name pioasm | head -1)
+          PIOASM="$PIOASM" extras/verify-pio.sh
       - name: Verify SRAM symbols
         run: |
           NM=$(find "$HOME/.arduino15/packages/rp2040/tools" \
             -path '*/bin/arm-none-eabi-nm' | head -1)
-          NM="$NM" extras/verify-ram.sh \
-            build/BasicShapes/BasicShapes.ino.elf
+          for elf in build/*/*.ino.elf; do
+            NM="$NM" extras/verify-ram.sh "$elf"
+          done

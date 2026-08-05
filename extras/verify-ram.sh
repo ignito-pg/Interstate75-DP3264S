@@ -17,10 +17,9 @@ fi
 
 symbols=$(
     "$nm_bin" -C "$elf" | awk '
-        $2 ~ /^[TW]$/ {
-            if ($0 ~ /DMD_Mux3to8::set_mux/ ||
-                $0 ~ /DMD_RGB_DP3264.*load_config_regs/ ||
-                $0 ~ /DMD_RGB_SPWM_DRIVER_BASE.*(hw_mux_wrap_isr|scan_isr_trampoline|scan_dmd|refresh_greyscale_data\(\)|refresh_greyscale_data_hot|refresh_greyscale_data_full|expand_planes|stop_GCLK|data_transfer\(\)|data_transfer_hot|send_to_allRGB|send_clocks|send_latches|send_vsync\(\)|send_vsync_hot|swap_clk_source|sync_clk_low|init_mux)/) {
+        $2 ~ /^[TtWw]$/ {
+            if ($0 ~ /DP3264SBackend::(hwMuxWrapIsr|scanIsr|scanDmd|refreshGreyscaleData\(\)|refreshGreyscaleDataHot|refreshGreyscaleDataFull|expandPlanes|stopGclk|startDclk|dataTransfer\(\)|dataTransferHot|sendToAllRgb|sendClocks|sendLatches|sendOe|sendVsync\(\)|sendVsyncHot|swapClockSource|syncClockLow|initMux|loadConfigRegister)/ ||
+                $0 ~ /\(anonymous namespace\)::reinitSm/) {
                 print
             }
         }
@@ -32,8 +31,8 @@ echo "$symbols"
 count=$(printf '%s\n' "$symbols" | awk 'NF { count++ } END { print count + 0 }')
 bad=$(printf '%s\n' "$symbols" | awk 'NF && $1 !~ /^2000/ { print }')
 
-if [ "$count" -lt 19 ]; then
-    echo "expected RAM-path symbols are missing (found $count, expected at least 19)" >&2
+if [ "$count" -lt 22 ]; then
+    echo "expected RAM-path symbols are missing (found $count, expected at least 22)" >&2
     exit 1
 fi
 

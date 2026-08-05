@@ -18,9 +18,9 @@ core-0 traffic is marked `__not_in_flash_func`.
 
 ## PIO and DMA resources
 
-PIO0 contains 32 instruction words: the inherited 3-word setup program plus
-the 12-word data program, 5-word clock/latch program and 12-word row-clock
-program. All four PIO0 state machines are active after initialization.
+PIO0 contains the 12-word data program, 5-word clock/latch program and
+12-word row-clock program: 29 of its 32 instruction words. Three PIO0 state
+machines are active after initialization.
 
 The row mux claims one state machine and seven instructions on PIO1, falling
 back to PIO2 if needed. PIO0 IRQ0 and the mux PIO's IRQ0 are installed with
@@ -41,7 +41,8 @@ an early W12 resets the group count and collapses greyscale output.
 
 ## Hot upload
 
-Normal `show()` calls never stop the ROW/OE train. The data path uses 32-bit DMA
+Normal `show()` calls first encode the RGB565 GFX canvas into the DP3264S wire
+layout without disturbing the running panel. The data path then uses 32-bit DMA
 words with the state-machine control word inline, allowing one continuous DCLK
 stream across all 512 chunks. Clock ownership changes in one `pio->ctrl` store
 immediately after a falling edge, with the incoming state machine already
@@ -63,8 +64,8 @@ swap can still tear, so the driver waits for W12 cycle 62 and sends exactly one
 trailing VSYNC near the next frame boundary.
 
 The wait is deliberately a level check. An edge-based wait was observed to
-skip complete frames. Do not add an opening VSYNC: the SRAM is double-paged and
-a second swap exposes the stale page during upload.
+skip complete frames. Do not add an opening VSYNC: the panel's internal SRAM
+is double-paged and a second swap exposes the stale page during upload.
 
 ## Full resync
 

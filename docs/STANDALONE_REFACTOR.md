@@ -1,5 +1,13 @@
 # Standalone Adafruit GFX refactor
 
+## Status
+
+The software migration and automated validation described here were completed
+on the `refactor/standalone-gfx-backend` branch. The final hardware validation
+gate remains mandatory before merging because continuous-clock behaviour,
+panel page switching, and radio/XIP contention cannot be proven by a host or
+compiler test.
+
 ## Objective
 
 Replace the inherited DMD_STM32 class hierarchy with a focused RP2350 driver
