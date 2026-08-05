@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <Interstate75DP3264S.h>
-#include <st_fonts/SystemFont5x7.h>
 
 Interstate75DP3264S panel;
-DMD_Standard_Font font(System5x7);
 
 void setup()
 {
@@ -29,9 +27,10 @@ void setup1()
     panel.fillRect(43, 0, 42, 32, green);
     panel.fillRect(86, 0, 42, 32, blue);
     panel.drawRect(0, 32, 128, 32, white);
-    panel.selectFont(&font, 1);
+    panel.setTextWrap(false);
     panel.setTextColor(white, black);
-    panel.drawStringX(29, 44, "I75 DP3264S", white);
+    panel.setCursor(29, 44);
+    panel.print("I75 DP3264S");
     panel.drawFastHLine(0, 63, 128, white);
 
     panel.show();

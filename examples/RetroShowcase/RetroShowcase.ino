@@ -8,7 +8,7 @@
 // or Serial.
 
 #include <Interstate75DP3264S.h>
-#include <st_fonts/SystemFont5x7.h>
+#include <fonts/SystemFont5x7.h>
 
 #include <math.h>
 

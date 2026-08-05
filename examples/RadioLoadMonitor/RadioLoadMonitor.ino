@@ -2,12 +2,10 @@
 #include <BluetoothHCI.h>
 #include <Interstate75DP3264S.h>
 #include <WiFi.h>
-#include <st_fonts/SystemFont5x7.h>
 
 #include <atomic>
 
 Interstate75DP3264S panel;
-DMD_Standard_Font font(System5x7);
 BluetoothHCI bluetooth;
 
 enum class RadioPhase : uint8_t {
@@ -215,7 +213,9 @@ void loop()
 void drawText(int y, const char *text, uint16_t color, uint16_t black)
 {
     panel.fillRect(0, y, 128, 8, black);
-    panel.drawStringX(2, y, text, color);
+    panel.setCursor(2, y);
+    panel.setTextColor(color, black);
+    panel.print(text);
 }
 
 void renderMetrics(const Metrics &metrics)
@@ -274,7 +274,7 @@ void renderMetrics(const Metrics &metrics)
 void setup1()
 {
     panel.begin();
-    panel.selectFont(&font, 1);
+    panel.setTextWrap(false);
 }
 
 void loop1()

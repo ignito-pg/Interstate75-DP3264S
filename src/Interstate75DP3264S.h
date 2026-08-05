@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <Adafruit_GFX.h>
 #include <Arduino.h>
 #include <atomic>
 
@@ -8,57 +9,42 @@
 #error "Interstate75 DP3264S requires an RP2350 target"
 #endif
 
-#include "DMD_SPWM_Driver_RP.h"
+#include "DP3264SBackend.h"
 
-class Interstate75DP3264S
-    : public DMD_RGB_DP3264<RGB128x64plainS32, COLOR_4BITS> {
+class Interstate75DP3264S : public GFXcanvas16 {
 public:
-    struct Diagnostics {
-        uint32_t uploads;
-        uint32_t lastRowIrqs;
-        uint32_t minimumRowIrqs;
-        uint32_t uploadUs;
-        uint32_t frameWaitUs;
-        uint32_t muxWraps;
-        uint32_t rowCorrections;
-        uint8_t vsyncCycle;
-        uint8_t vsyncRow;
-    };
+    using Diagnostics = PanelDiagnostics;
 
-    static constexpr uint8_t Width = 128;
-    static constexpr uint8_t Height = 64;
+    static constexpr uint16_t Width = DP3264SBackend::Width;
+    static constexpr uint16_t Height = DP3264SBackend::Height;
     static constexpr uint8_t DefaultBrightnessShift = 2;
 
     Interstate75DP3264S();
 
-    // Call from setup1(). This library owns the panel PIO and IRQ resources.
-    void begin(uint8_t brightnessShift = DefaultBrightnessShift);
+    // Call from setup1(). The object owns the panel PIO, DMA and IRQ resources.
+    // Returns false if the RGB565 canvas or a required hardware resource is
+    // unavailable. Only one initialized instance is supported.
+    bool begin(uint8_t brightnessShift = DefaultBrightnessShift);
     bool isReady() const;
 
-    // Uploads the completed framebuffer. The panel refreshes autonomously;
-    // call only when the content changes, not continuously from loop1().
-    void show();
+    // Encodes and uploads the completed RGB565 canvas. The panel refreshes
+    // autonomously; call only after the content changes.
+    bool show();
 
-    // Makes the next show() use the visible stop/reinitialize recovery path.
     void requestFullResync();
-
     uint8_t setBrightnessShift(uint8_t shift);
-
-    // Call on core 1 only. Publish the returned value to core 0 through an
-    // SPSC mailbox if it is needed for logging or network telemetry.
     Diagnostics readDiagnostics(bool resetMinimum = true);
 
+    // Compatibility spelling used by existing sketches. Returned colours are
+    // standard RGB565 values understood by Adafruit GFX.
+    static constexpr uint16_t Color888(uint8_t red, uint8_t green, uint8_t blue)
+    {
+        return static_cast<uint16_t>(((red & 0xf8u) << 8) |
+                                     ((green & 0xfcu) << 3) |
+                                     (blue >> 3));
+    }
+
 private:
-    using Matrix = DMD_RGB_DP3264<RGB128x64plainS32, COLOR_4BITS>;
-
-    static uint8_t *muxPins();
-    static uint8_t *rgbPins();
-
+    DP3264SBackend backend_;
     std::atomic<bool> ready_{false};
-
-    using Matrix::enable_hw_mux;
-    using Matrix::init;
-    using Matrix::request_full_resync;
-    using Matrix::shiftColorBrightnessDown;
-    using Matrix::swapBuffers;
 };

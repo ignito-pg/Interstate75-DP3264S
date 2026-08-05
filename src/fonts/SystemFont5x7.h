@@ -32,8 +32,8 @@
 #include <inttypes.h>
 #include <avr/pgmspace.h>
 
-#ifndef SYSTEM5x7_H
-#define SYSTEM5x7_H
+#ifndef INTERSTATE75_SYSTEM5X7_H
+#define INTERSTATE75_SYSTEM5X7_H
 
 #define SYSTEM5x7_WIDTH 5
 #define SYSTEM5x7_HEIGHT 7
