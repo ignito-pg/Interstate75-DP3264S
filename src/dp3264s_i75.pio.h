@@ -1,4 +1,5 @@
-enum sm_pin_type {IN_PINS = 0, OUT_PINS, SET_PINS, SIDE_PINS }; 
+// PIO programs used by the Interstate 75 W / DP3264S backend.
+enum sm_pin_type {IN_PINS = 0, OUT_PINS, SET_PINS, SIDE_PINS };
 
 /*
  * Modified from DMD_STM32 by Paul on 2026-08-02.
@@ -225,68 +226,6 @@ static inline pio_sm_config dmd_clk_cnt_program_init(PIO pio, uint sm, uint offs
    // sm_config_any_pins(pio, sm, &c, SET_PINS, set_pin_base, 1); 
     // SIDE pins
    // sm_config_any_pins(pio, sm, &c, SIDE_PINS, side_pin_base, 1); 
-    
-   //rightshift = true, autopull = true, threshold = 8
-    sm_config_set_out_shift(&c, true, false, 24); 
-    pio_sm_init(pio, sm, offset, &c);
-    pio_sm_exec(pio, sm, offset );
-   // pio_sm_set_enabled(pio, sm, true);
-    return c;
-
-}
-
-// ---- //
-// gclk //
-// ---- //
-
-#define gclk_wrap_target 2
-#define gclk_wrap 9
-
-static const uint16_t gclk_program_instructions[] = {
-    0x80a0, //  0: pull   block           side 0     
-    0xa0c7, //  1: mov    isr, osr        side 0     
-            //     .wrap_target
-    0x6030, //  2: out    x, 16           side 0     
-    0xb042, //  3: nop                    side 1     
-    0x0043, //  4: jmp    x--, 3          side 0     
-    0xa142, //  5: nop                    side 0 [1] 
-    0xc000, //  6: irq    nowait 0        side 0     
-    0x6050, //  7: out    y, 16           side 0     
-    0x0188, //  8: jmp    y--, 8          side 0 [1] 
-    0xa0e6, //  9: mov    osr, isr        side 0
-            //     .wrap
-};
-
-
-static const struct pio_program gclk_program = {
-    .instructions = gclk_program_instructions,
-    .length = 10,
-    .origin = -1,
-};
-
-static inline pio_sm_config gclk_program_get_default_config(uint offset) {
-    pio_sm_config c = pio_get_default_sm_config();
-    sm_config_set_wrap(&c, offset + gclk_wrap_target, offset + gclk_wrap);
-    sm_config_set_sideset(&c, 1, false, false);
-    return c;
-}
-
-static inline pio_sm_config gclk_program_init(PIO pio, uint sm, uint offset,
-    int clk_div,
-    int side_pin_base
-   )
-{
-    
-    pio_sm_config c = gclk_program_get_default_config(offset);
-    sm_config_set_clkdiv(&c, clk_div);   
-    
-   
-    // OUT pins
-   // sm_config_any_pins(pio, sm, &c, OUT_PINS, out_pins_base, 1);
-    // SET pins
-   // sm_config_any_pins(pio, sm, &c, SET_PINS, set_pin_base, 1); 
-    // SIDE pins
-    sm_config_any_pins(pio, sm, &c, SIDE_PINS, side_pin_base, 1); 
     
    //rightshift = true, autopull = true, threshold = 8
     sm_config_set_out_shift(&c, true, false, 24); 

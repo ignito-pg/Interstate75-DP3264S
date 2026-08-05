@@ -6,22 +6,19 @@
 #include <pico/stdlib.h>
 
 #include "DP3264SFrameEncoder.h"
-#include "dmd_spwm.pio.h"
+#include "dp3264s_i75.pio.h"
 
 DP3264SBackend *DP3264SBackend::instance_ = nullptr;
 
 namespace {
 constexpr uint8_t kMaxClockMhz = 15;
 constexpr uint32_t kCyclesPerMicrosecond = F_CPU / 1000000ul;
-constexpr uint16_t kConfigRegisters[] = {
-    0x1100, 0x020f, 0x033f, 0x043f, 0x0504, 0x0642, 0x0700,
-    0x08BF, 0x0960, 0x0ABE, 0x0B90, 0x0CC8, 0x0D12,
-};
 static_assert(dp3264s_frame_encoder::kWidth == DP3264SBackend::Width);
 static_assert(dp3264s_frame_encoder::kHeight == DP3264SBackend::Height);
 static_assert(dp3264s_frame_encoder::kOutputBytes == DP3264SBackend::NativeFrameBytes);
 
-void reinitSm(PIO pio, uint sm, uint offset, const pio_sm_config *config)
+void __not_in_flash_func(reinitSm)(PIO pio, uint sm, uint offset,
+                                   const pio_sm_config *config)
 {
     pio_sm_init(pio, sm, offset, config);
     pio_sm_exec(pio, sm, offset);
@@ -141,7 +138,7 @@ bool DP3264SBackend::configureHardwareMux()
 void DP3264SBackend::initializeChip()
 {
     memset(nativeFrame_, 0, sizeof(nativeFrame_));
-    for (size_t i = 0; i < sizeof(kConfigRegisters) / sizeof(kConfigRegisters[0]); ++i) {
+    for (size_t i = 0; i < sizeof(configRegisters_) / sizeof(configRegisters_[0]); ++i) {
         refreshGreyscaleDataFull();
         delay(30);
     }
@@ -149,13 +146,13 @@ void DP3264SBackend::initializeChip()
 
 void DP3264SBackend::loadConfigRegister()
 {
-    if (++configIndex_ >= sizeof(kConfigRegisters) / sizeof(kConfigRegisters[0])) configIndex_ = 0;
+    if (++configIndex_ >= sizeof(configRegisters_) / sizeof(configRegisters_[0])) configIndex_ = 0;
     sendClocks(16);
     sendLatches(14);
     initMux();
     pio_sm_set_enabled(pio_, clockLatchSm_, false);
     startDclk();
-    sendToAllRgb(kConfigRegisters[configIndex_], 5);
+    sendToAllRgb(configRegisters_[configIndex_], 5);
 }
 
 void DP3264SBackend::sendClocks(uint16_t clocks, uint8_t outState)
@@ -311,12 +308,6 @@ void DP3264SBackend::sendToAllRgb(uint16_t data, uint16_t latches)
     dma_channel_wait_for_finish_blocking(dmaChannel_);
     while (!pio_interrupt_get(pio_, 7)) {}
     pio_interrupt_clear(pio_, 7);
-}
-
-void DP3264SBackend::prepareDataSm()
-{
-    pio_sm_init(pio_, dataSm_, dataProgramOffset_, &dataConfig_);
-    pio_sm_exec(pio_, dataSm_, dataProgramOffset_);
 }
 
 void DP3264SBackend::swapClockSource(bool toData)

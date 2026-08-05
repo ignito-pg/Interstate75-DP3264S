@@ -43,22 +43,21 @@ private:
     bool configurePioDma();
     bool configureHardwareMux();
     void initializeChip();
-    void loadConfigRegister();
-    void initMux();
-    void startDclk();
-    void stopGclk();
-    void sendClocks(uint16_t clocks, uint8_t outState = 0);
-    void sendLatches(uint16_t latches);
-    void sendOe(uint16_t pulses);
-    void sendVsync();
-    void sendVsyncHot();
-    void prepareDataSm();
-    void swapClockSource(bool toData);
-    void syncClockLow();
-    void dataTransfer();
-    void dataTransferHot();
-    void sendToAllRgb(uint16_t data, uint16_t latches);
-    uint32_t expandPlanes(const volatile uint8_t *ptr) const;
+    void __not_in_flash_func(loadConfigRegister)();
+    void __not_in_flash_func(initMux)();
+    void __not_in_flash_func(startDclk)();
+    void __not_in_flash_func(stopGclk)();
+    void __not_in_flash_func(sendClocks)(uint16_t clocks, uint8_t outState = 0);
+    void __not_in_flash_func(sendLatches)(uint16_t latches);
+    void __not_in_flash_func(sendOe)(uint16_t pulses);
+    void __not_in_flash_func(sendVsync)();
+    void __not_in_flash_func(sendVsyncHot)();
+    void __not_in_flash_func(swapClockSource)(bool toData);
+    void __not_in_flash_func(syncClockLow)();
+    void __not_in_flash_func(dataTransfer)();
+    void __not_in_flash_func(dataTransferHot)();
+    void __not_in_flash_func(sendToAllRgb)(uint16_t data, uint16_t latches);
+    uint32_t __not_in_flash_func(expandPlanes)(const volatile uint8_t *ptr) const;
     void __not_in_flash_func(refreshGreyscaleData)();
     void __not_in_flash_func(refreshGreyscaleDataFull)();
     void __not_in_flash_func(refreshGreyscaleDataHot)();
@@ -82,6 +81,10 @@ private:
     volatile uint8_t w12Cycle_ = 0;
     uint32_t w12ControlParameter_ = 0;
     uint8_t configIndex_ = 13;
+    uint16_t configRegisters_[13] = {
+        0x1100, 0x021f, 0x033f, 0x043f, 0x0504, 0x0642, 0x0700,
+        0x08BF, 0x0960, 0x0ABE, 0x0B90, 0x0CC8, 0x0D12,
+    };
 
     // Native DMD wire layout, populated exclusively by DP3264SFrameEncoder.
     uint8_t nativeFrame_[NativeFrameBytes] = {};
