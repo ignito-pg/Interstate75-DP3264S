@@ -18,10 +18,16 @@ struct Metrics {
     uint32_t scanMs;
     uint32_t workKops;
     uint32_t freeHeapKb;
+    uint32_t panelLastRowIrqs;
+    uint32_t panelMinimumRowIrqs;
+    uint32_t panelUploadUs;
+    uint32_t panelMuxWraps;
+    uint32_t panelRowCorrections;
     int16_t wifiRssi;
     int16_t bleRssi;
     uint8_t wifiDevices;
     uint8_t bleDevices;
+    uint8_t panelVsyncCycle;
     RadioPhase phase;
     bool scanning;
 };
@@ -105,10 +111,16 @@ void publishMetrics(RadioPhase phase, bool scanning, uint32_t scanStarted)
         millis() - scanStarted,
         workRateKops(),
         static_cast<uint32_t>(rp2040.getFreeHeap() / 1024),
+        0,
+        0,
+        0,
+        0,
+        0,
         lastWifiRssi,
         lastBleRssi,
         lastWifiDevices,
         lastBleDevices,
+        0,
         phase,
         scanning,
     };
@@ -118,13 +130,20 @@ void publishMetrics(RadioPhase phase, bool scanning, uint32_t scanStarted)
     if (serialMailbox.popNewest(rendered)) {
         Serial.printf(
             "phase=%s scan=%s scan_ms=%lu wifi=%u/%d ble=%u/%d "
-            "work_kops=%lu heap_kb=%lu\n",
+            "work_kops=%lu heap_kb=%lu panel_irqs=%lu/%lu "
+            "vsync=%u corrections=%lu wraps=%lu upload_us=%lu\n",
             rendered.phase == RadioPhase::WiFi ? "wifi" : "ble",
             rendered.scanning ? "active" : "done",
             static_cast<unsigned long>(rendered.scanMs), rendered.wifiDevices,
             rendered.wifiRssi, rendered.bleDevices, rendered.bleRssi,
             static_cast<unsigned long>(rendered.workKops),
-            static_cast<unsigned long>(rendered.freeHeapKb));
+            static_cast<unsigned long>(rendered.freeHeapKb),
+            static_cast<unsigned long>(rendered.panelLastRowIrqs),
+            static_cast<unsigned long>(rendered.panelMinimumRowIrqs),
+            rendered.panelVsyncCycle,
+            static_cast<unsigned long>(rendered.panelRowCorrections),
+            static_cast<unsigned long>(rendered.panelMuxWraps),
+            static_cast<unsigned long>(rendered.panelUploadUs));
     }
 }
 
@@ -268,7 +287,15 @@ void renderMetrics(const Metrics &metrics)
     }
 
     panel.show();
-    serialMailbox.push(metrics);
+    const auto diagnostics = panel.readDiagnostics(false);
+    Metrics rendered = metrics;
+    rendered.panelLastRowIrqs = diagnostics.lastRowIrqs;
+    rendered.panelMinimumRowIrqs = diagnostics.minimumRowIrqs;
+    rendered.panelUploadUs = diagnostics.uploadUs;
+    rendered.panelMuxWraps = diagnostics.muxWraps;
+    rendered.panelRowCorrections = diagnostics.rowCorrections;
+    rendered.panelVsyncCycle = diagnostics.vsyncCycle;
+    serialMailbox.push(rendered);
 }
 
 void setup1()
