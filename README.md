@@ -68,6 +68,8 @@ Brightness shifts range from 0 (brightest) to 5 (dimmest), with a default of
 2. Higher values are clamped to 5. See [Architecture](docs/ARCHITECTURE.md)
 and [Panel backends](docs/BACKENDS.md) for implementation details.
 
+For existing DMD-style sketches, follow the [migration guide](docs/MIGRATION.md).
+
 ## Examples
 
 | Example | Purpose |
