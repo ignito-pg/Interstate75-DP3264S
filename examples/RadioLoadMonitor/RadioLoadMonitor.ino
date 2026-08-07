@@ -70,8 +70,7 @@ uint8_t lastBleDevices = 0;
 int16_t lastWifiRssi = -127;
 int16_t lastBleRssi = -127;
 
-// Deliberately flash-resident. This exercises the shared XIP path while the
-// panel interrupt and upload functions execute from SRAM on core 1.
+// Runs from flash while the panel operates on core 1.
 __attribute__((noinline)) uint32_t mixWork(uint32_t value)
 {
     value ^= value >> 16;

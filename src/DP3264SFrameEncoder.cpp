@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// See DP3264SFrameEncoder.h for the provenance of this layout.
 #include "DP3264SFrameEncoder.h"
 
 #include <cstring>
@@ -8,8 +6,7 @@
 namespace dp3264s_frame_encoder {
 namespace {
 
-// The retained RP2350 wire format reserves bit 6 in every native byte,
-// including black pixels. The six physical RGB outputs consume bits 0..5.
+// Bit 6 is set in every native byte; RGB outputs use bits 0–5.
 constexpr uint8_t kOutputMask = 0x40;
 
 }  // namespace
@@ -22,9 +19,7 @@ bool encode(const uint16_t *rgb565, std::size_t stride, uint8_t *output,
         return false;
     }
 
-    // Each physical byte carries one pixel from the top half in bits 0..2 and
-    // its matching bottom-half pixel in bits 3..5. Start with the mandatory
-    // DIRECT_OUTPUT bit and OR all colour planes into the cleared fields.
+    // Top and bottom pixels share bits 0–2 and 3–5 respectively.
     std::memset(output, kOutputMask, kOutputBytes);
 
     for (std::size_t y = 0; y < kHeight; ++y) {
@@ -34,7 +29,7 @@ bool encode(const uint16_t *rgb565, std::size_t stride, uint8_t *output,
 
         for (std::size_t x = 0; x < kWidth; ++x) {
             const uint16_t color = source[x];
-            // Reduce standard RGB565 to the panel's RGB444 precision.
+            // Convert RGB565 to RGB444.
             const uint8_t red = static_cast<uint8_t>(color >> 12);
             const uint8_t green = static_cast<uint8_t>((color >> 7) & 0x0f);
             const uint8_t blue = static_cast<uint8_t>((color >> 1) & 0x0f);

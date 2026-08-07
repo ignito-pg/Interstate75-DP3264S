@@ -12,8 +12,7 @@
 #error "DP3264SBackend requires an RP2350 target"
 #endif
 
-// Fixed Interstate 75 W / 128x64 DP3264S implementation.  This deliberately
-// owns every PIO, DMA and framebuffer resource; it has no DMD inheritance.
+// Interstate 75 W backend for a 128×64 DP3264S panel.
 class DP3264SBackend final : public PanelBackend {
 public:
     static constexpr uint16_t Width = 128;
@@ -33,7 +32,7 @@ private:
     static constexpr uint8_t kClockPin = 11;
     static constexpr uint8_t kRed0Pin = 0;
     static constexpr uint8_t kLatchPin = 12;
-    static constexpr uint8_t kRowPin = 13;  // DP3264S ROW/OE pulse train
+    static constexpr uint8_t kRowPin = 13;  // ROW/OE pulse input
     static constexpr uint8_t kMuxPinBase = 6;
     static constexpr uint8_t kMuxPinCount = 5;
     static constexpr uint8_t kDataPinCount = 6;
@@ -87,7 +86,7 @@ private:
         0x08BF, 0x0960, 0x0ABE, 0x0B90, 0x0CC8, 0x0D12,
     };
 
-    // Native DMD wire layout, populated exclusively by DP3264SFrameEncoder.
+    // Native frame data written by DP3264SFrameEncoder.
     uint8_t nativeFrame_[NativeFrameBytes] = {};
     uint8_t dmaBytes_[Width * 2] = {};
     uint32_t dmaWords_[kWordsPerChunk * 2] = {};

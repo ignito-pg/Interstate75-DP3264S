@@ -21,22 +21,19 @@ public:
 
     Interstate75DP3264S();
 
-    // Call from setup1(). The object owns the panel PIO, DMA and IRQ resources.
-    // Returns false if the RGB565 canvas or a required hardware resource is
-    // unavailable. Only one initialized instance is supported.
+    // Call from `setup1()`. One initialized instance owns the panel resources.
+    // Returns false when the canvas or required hardware resource is unavailable.
     bool begin(uint8_t brightnessShift = DefaultBrightnessShift);
     bool isReady() const;
 
-    // Encodes and uploads the completed RGB565 canvas. The panel refreshes
-    // autonomously; call only after the content changes.
+    // Uploads the RGB565 canvas. Call after changing its contents.
     bool show();
 
     void requestFullResync();
     uint8_t setBrightnessShift(uint8_t shift);
     Diagnostics readDiagnostics(bool resetMinimum = true);
 
-    // Compatibility spelling used by existing sketches. Returned colours are
-    // standard RGB565 values understood by Adafruit GFX.
+    // Converts 8-bit RGB components to Adafruit GFX RGB565.
     static constexpr uint16_t Color888(uint8_t red, uint8_t green, uint8_t blue)
     {
         return static_cast<uint16_t>(((red & 0xf8u) << 8) |

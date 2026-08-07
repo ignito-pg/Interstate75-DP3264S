@@ -1,16 +1,10 @@
 # Contributing
 
-This driver is timing-sensitive and hardware-specific. Changes should remain
-small, preserve the invariants in `docs/ARCHITECTURE.md`, and include an Arduino
-compile plus the SRAM symbol check.
+Keep changes focused on the supported Interstate 75 W (RP2350) and 128×64
+DP3264S panel configuration.
 
-Before opening a change:
+Preserve core-1 ownership of panel drawing and uploads. Keep the panel PIO,
+DMA and interrupt resources exclusive to the library.
 
-1. Compile every example with warnings enabled.
-2. Run `extras/verify-ram.sh` against the resulting ELF.
-3. Test static single-pixel and checkerboard patterns, including row 63.
-4. Test rapid high-contrast updates under WiFi/TLS load for at least 30 minutes.
-5. Record `minimumRowIrqs`, `vsyncCycle`, mux wraps and row corrections.
-
-Do not infer compatibility from resolution alone. Record the panel scan ratio,
-PCB revision and visible driver IC markings with every hardware result.
+Run the relevant example builds and `tests/run-frame-encoder-tests.sh`.
+PIO and timing changes must also pass `.github/workflows/compile.yml`.

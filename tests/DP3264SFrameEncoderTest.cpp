@@ -44,13 +44,12 @@ int main()
     std::array<uint16_t, kStride * kHeight> source{};
     Frame encoded{};
 
-    // Output size is exactly four 128x32 bitplanes, and black preserves the
-    // mandatory DIRECT_OUTPUT bit in every byte.
+    // Native frames use four 128×32 planes and set bit 6 in black pixels.
     static_assert(kOutputBytes == 16384);
     assert(encode(source.data(), kStride, encoded.data(), encoded.size()));
     expectBlack(encoded);
 
-    // RGB primaries and white each occupy the expected RGB bit in every plane.
+    // RGB primaries and white map to their channel bits.
     source.fill(0);
     source[0] = 0xffff;
     source[1] = 0xf800;
@@ -62,13 +61,13 @@ int main()
     expectPixel(encoded, 2, 0, 0x00, 0x0f, 0x00);
     expectPixel(encoded, 3, 0, 0x00, 0x00, 0x0f);
 
-    // RGB565 discards the low 1/2/1 component bits while retaining RGB444.
+    // RGB565 converts to RGB444.
     source.fill(0);
     source[4] = 0x96d3;  // RGB565 -> RGB444 0x9, 0xd, 0x9
     assert(encode(source.data(), kStride, encoded.data(), encoded.size()));
     expectPixel(encoded, 4, 0, 0x09, 0x0d, 0x09);
 
-    // The matching lower-half pixel shares its byte but occupies bits 3..5.
+    // Lower-half pixels use bits 3–5.
     source.fill(0);
     source[19] = 0xf800;
     source[(kHeight / 2) * kStride + 19] = 0x07e0;
@@ -77,7 +76,7 @@ int main()
         assert(encoded[plane * kPlaneBytes + 19] == 0x51);
     }
 
-    // Corner pixels prove row addressing, including the bottom-half mapping.
+    // Corner pixels cover both row halves.
     source.fill(0);
     source[0] = 0xf800;
     source[kWidth - 1] = 0x07e0;
@@ -89,8 +88,7 @@ int main()
     expectPixel(encoded, 0, kHeight - 1, 0, 0, 0x0f);
     expectPixel(encoded, kWidth - 1, kHeight - 1, 0x0f, 0x0f, 0x0f);
 
-    // A larger output buffer is accepted and bytes beyond the native frame
-    // remain untouched. Invalid input leaves the destination untouched.
+    // Extra output bytes and output from invalid input remain unchanged.
     std::array<uint8_t, kOutputBytes + 4> oversized{};
     oversized.fill(0xa5);
     assert(encode(source.data(), kStride, oversized.data(), oversized.size()));

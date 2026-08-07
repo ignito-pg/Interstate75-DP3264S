@@ -1,6 +1,5 @@
 ; PIO programs used by the Interstate 75 W / DP3264S backend.
-; Derived from DMD_STM32 revision 2e0ec2a5 and subsequently modified for
-; continuous DCLK, hardware row muxing, and W12 synchronization.
+; Includes code from DMD_STM32 revision 2e0ec2a5.
 ; SPDX-License-Identifier: GPL-3.0-only
 
 .program clock_latches

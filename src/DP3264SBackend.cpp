@@ -29,7 +29,7 @@ void __not_in_flash_func(reinitSm)(PIO pio, uint sm, uint offset,
 bool DP3264SBackend::begin(uint8_t brightnessShift)
 {
     if (ready_) return true;
-    if (instance_ != nullptr) return false;  // the exclusive ISR backend is singleton
+    if (instance_ != nullptr) return false;  // One backend owns the ISR.
     instance_ = this;
     if (!configurePioDma() || !configureHardwareMux()) {
         releasePioDma();

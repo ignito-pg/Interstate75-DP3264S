@@ -4,7 +4,7 @@
 enum sm_pin_type {IN_PINS = 0, OUT_PINS, SET_PINS, SIDE_PINS };
 
 /*
- * Modified from DMD_STM32 by Paul on 2026-08-02.
+ * Copyright (C) 2026 Paul.
  * Upstream: https://github.com/board707/DMD_STM32
  * Base revision: 2e0ec2a5d4a2f2c8899b21b561b9802ae6fae7f9
  * SPDX-License-Identifier: GPL-3.0-only

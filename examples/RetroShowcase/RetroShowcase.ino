@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// RetroShowcase - eight demoscene effects with dissolve transitions.
-//
-// Core 1 owns the panel and renders at 30 FPS; core 0 is left free for
-// application code. Scene state is deliberately static: core 1 allocates
-// nothing after setup1(), and the render path uses no flash writes, mutexes
-// or Serial.
+// Eight animated scenes with dissolve transitions.
+// Core 1 renders at 30 FPS; core 0 is available to the application.
 
 #include <Interstate75DP3264S.h>
 #include <fonts/SystemFont5x7.h>
@@ -48,8 +44,7 @@ Scene scene = Scene::Fire;
 uint32_t sceneStartedMs = 0;
 uint32_t nextFrameMs = 0;
 
-// Fast, allocation-free PRNG. Arduino random() is far too slow for the
-// per-pixel noise the fire and rain scenes need.
+// Allocation-free PRNG for scene noise.
 uint32_t rngState = 0x9e3779b9u;
 
 inline uint32_t nextRandom()
@@ -105,8 +100,7 @@ struct GradientStop {
     uint8_t b;
 };
 
-// Expands a small stop list into a palette. The panel is 4 bits per channel,
-// so palettes are built once in setup1() and indexed in the render path.
+// Expands colour stops into a palette.
 void buildGradient(uint16_t *palette, uint16_t entries,
                    const GradientStop *stops, uint8_t stopCount)
 {
@@ -132,19 +126,14 @@ void buildGradient(uint16_t *palette, uint16_t entries,
 }
 
 // ------------------------------------------------------------ outlined text
-//
-// The library font renderer paints an opaque background box behind every
-// glyph, which would erase the animation underneath. Glyphs are instead
-// rasterised into a 1bpp mask, dilated by one pixel to produce an outline,
-// and only then pushed to the panel. That keeps text readable over any scene
-// while touching roughly two thousand pixels instead of nine passes.
+// Renders font glyphs through a 1bpp mask with a one-pixel outline.
 
 constexpr uint8_t GlyphW = 5;
 constexpr uint8_t GlyphH = 7;
 constexpr uint8_t GlyphAdvance = GlyphW + 1;
 constexpr uint8_t GlyphFirst = 0x20;
 constexpr uint8_t GlyphCount = 0x60;
-constexpr uint8_t GlyphDataOffset = 6;  // header bytes, fixed-width font
+constexpr uint8_t GlyphDataOffset = 6;  // Fixed-width font header.
 
 constexpr int16_t MaskStride = ScreenW / 8;
 uint8_t textMask[MaskStride * ScreenH];
@@ -198,7 +187,7 @@ void maskRender(int top, int bottom, uint16_t color, uint16_t outline)
     if (bottom > ScreenH - 1) bottom = ScreenH - 1;
     if (top > bottom) return;
 
-    // Horizontal dilation, one byte at a time, carrying bits across bytes.
+    // Horizontal dilation.
     for (int y = top; y <= bottom; ++y) {
         const uint8_t *row = &textMask[y * MaskStride];
         uint8_t *halo = &maskHalo[y * MaskStride];
@@ -211,7 +200,7 @@ void maskRender(int top, int bottom, uint16_t color, uint16_t outline)
         }
     }
 
-    // Vertical dilation, then emit outline and fill in a single sweep.
+    // Vertical dilation and render.
     for (int y = top; y <= bottom; ++y) {
         for (int b = 0; b < MaskStride; ++b) {
             uint8_t halo = maskHalo[y * MaskStride + b];
@@ -252,10 +241,7 @@ void resetFire()
 
 void updateFire()
 {
-    // The ember line has to drift slowly: a hot column must survive long
-    // enough for a tongue to climb the whole panel, or the flame averages out
-    // into a flat band. Smoothing keeps neighbouring columns part of the same
-    // tongue rather than flickering independently.
+    // Smooth the ember line before advancing the flame.
     for (int x = 0; x < FireW; ++x) {
         const int drift = static_cast<int>(randomBelow(13)) - 6;
         int value = emberLine[x] + drift;
@@ -279,9 +265,7 @@ void updateFire()
         const uint8_t *lower = &heat[min(y + 2, FireH - 1) * FireW];
         uint8_t *row = &heat[y * FireW];
         for (int x = 0; x < FireW; ++x) {
-            // Doom's trick: jitter which column each pixel samples from. A
-            // coherent sideways wind makes the whole sheet slide like water;
-            // per-pixel jitter reads as flicker, which is what fire does.
+            // Jitter the sampled column for flame flicker.
             int source = x + static_cast<int>(randomBelow(3)) - 1;
             if (source < 0) source += FireW;
             if (source >= FireW) source -= FireW;
@@ -293,10 +277,7 @@ void updateFire()
             int value = (below[left] + below[source] + below[right] +
                          lower[source]) >>
                         2;
-            // Cooling sets the flame height: the seed intensity divided by the
-            // average loss per row is how far the fire climbs. The extra term
-            // grows towards the top of the panel so the tips break up into
-            // tongues instead of ending in a flat line.
+            // Increase cooling towards the top of the panel.
             value -= static_cast<int>(randomBelow(6)) + (FireH - y) / 17;
             row[x] = static_cast<uint8_t>(value > 0 ? value : 0);
         }
@@ -336,8 +317,7 @@ void drawPlasma()
     plasmaTime += 2;
     plasmaCycle += 1;
 
-    // Separable terms are evaluated once per row/column/diagonal, so the
-    // per-pixel cost is four table reads and a shift.
+    // Cache separable terms for each row, column, and diagonal.
     for (int x = 0; x < ScreenW; ++x) {
         plasmaColumn[x] = sin8u(static_cast<uint8_t>(x * 3 + plasmaTime * 2));
     }
@@ -355,7 +335,7 @@ void drawPlasma()
         for (int x = 0; x < ScreenW; ++x) {
             const int value = (plasmaColumn[x] + rowTerm + plasmaDiagonal[x + y] +
                                plasmaAntiDiagonal[x - y + ScreenH]) >>
-                              4;  // four terms of 0..255 folded into 0..63
+                              4;  // Fold four 0–255 terms into 0–63.
             panel.drawPixel(
                 x, y,
                 plasmaPalette[(value + plasmaCycle) & (PlasmaPaletteSize - 1)]);
@@ -380,7 +360,7 @@ struct RainColumn {
 RainColumn rainColumns[RainColumns];
 uint8_t rainGlyphIndex[RainColumns * RainRows];
 
-// Pseudo-katakana strokes, three pixels wide and five tall, packed MSB first.
+// Three-by-five pseudo-katakana glyphs, packed MSB first.
 const uint16_t RainGlyphs[16] = {
     0b111101101101111, 0b010110010010111, 0b111001111100111,
     0b111001111001111, 0b101101111001001, 0b111100111001111,
@@ -425,7 +405,7 @@ void drawRain()
 {
     panel.fillScreen(panel.Color888(0, 0, 0));
 
-    // Individual glyphs flicker independently of the drops falling past them.
+    // Flicker glyphs independently of the drops.
     for (int i = 0; i < 24; ++i) {
         rainGlyphIndex[randomBelow(sizeof(rainGlyphIndex))] =
             static_cast<uint8_t>(randomBelow(16));
@@ -469,8 +449,7 @@ void drawRain()
 constexpr uint8_t StarCount = 150;
 constexpr int32_t StarFar = 1023;
 constexpr int32_t StarNear = 48;
-// Projection divides by z and scales by 128, so these bounds are exactly what
-// keeps a freshly spawned star inside the panel at z = StarFar.
+// Spawn bounds keep stars on-screen at `StarFar`.
 constexpr int32_t StarSpreadX = (ScreenW / 2) * StarFar / 128;
 constexpr int32_t StarSpreadY = (ScreenH / 2) * StarFar / 128;
 
@@ -544,7 +523,7 @@ void drawWarp()
         }
         panel.drawPixel(sx, sy, color);
         if (level > 210) {
-            // Near stars pick up a one pixel cross so they read as bright.
+            // Brighten near stars with a one-pixel cross.
             const uint16_t halo = dimColor(tint[0], tint[1], tint[2], 90);
             panel.drawPixel(sx - 1, sy, halo);
             panel.drawPixel(sx + 1, sy, halo);
@@ -665,8 +644,7 @@ void growPipe(PipeHead &head)
         return;
     }
 
-    // Bias towards carrying straight on, which reads as pipework rather than
-    // a random walk.
+    // Bias toward continuing straight.
     uint8_t direction = choices[randomBelow(choiceCount)];
     if (randomBelow(100) < 65) {
         for (uint8_t i = 0; i < choiceCount; ++i) {
@@ -741,7 +719,7 @@ void drawPipes()
             const uint16_t dark = body[cell.color];
             const uint16_t light = highlight[cell.color];
 
-            // Arms first, joint on top, so the joint hides the seams.
+            // Draw the joint over the arms.
             if (cell.links & PipeUp) {
                 panel.fillRect(cx - 1, cy - 4, 3, 4, dark);
                 panel.drawFastVLine(cx - 1, cy - 4, 4, light);
@@ -769,10 +747,7 @@ void drawPipes()
 
 // ------------------------------------------------------------------- snake
 
-// Auto-playing snake, after the Info-Orbs SnakeWidget. The AI steers towards
-// the nearest food on a wrapping grid. An occupancy grid keeps every
-// collision test O(1) instead of walking the whole body, which matters once
-// the snake is long.
+// Auto-playing snake on a wrapping grid with constant-time occupancy checks.
 
 constexpr uint8_t SnakeCellSize = 4;
 constexpr uint8_t SnakeGridW = ScreenW / SnakeCellSize;
@@ -800,7 +775,7 @@ SnakeFood snakeFood[SnakeFoodCount];
 uint16_t snakeBodyPalette[SnakeBodyShades];
 uint16_t snakeHeadIndex = 0;
 uint16_t snakeLength = 0;
-uint8_t snakeDirection = 0;  // 0 right, 1 down, 2 left, 3 up
+uint8_t snakeDirection = 0;  // Right, down, left, up.
 uint8_t snakeStepCounter = 0;
 uint8_t snakeFoodPulse = 0;
 
@@ -824,7 +799,7 @@ inline uint8_t &snakeCellAt(uint8_t x, uint8_t y)
     return snakeOccupied[y * SnakeGridW + x];
 }
 
-// Shortest distance on a torus: going the long way round is never the answer.
+// Shortest distance on a wrapping axis.
 inline int snakeAxisDistance(int a, int b, int limit)
 {
     int delta = a > b ? a - b : b - a;
@@ -883,11 +858,11 @@ void stepSnake()
     int bestDirection = -1;
     int bestScore = -100000;
     for (uint8_t direction = 0; direction < 4; ++direction) {
-        if ((direction + 2) % 4 == snakeDirection) continue;  // no reversing
+        if ((direction + 2) % 4 == snakeDirection) continue;  // No reversal.
 
         const uint8_t nx = snakeWrap(head.x + SnakeDx[direction], SnakeGridW);
         const uint8_t ny = snakeWrap(head.y + SnakeDy[direction], SnakeGridH);
-        // The tail square is free: it moves away on this same step.
+        // The tail moves away during this step.
         if (snakeCellAt(nx, ny) != 0 && !(nx == tail.x && ny == tail.y)) continue;
 
         int nearest = 10000;
@@ -899,8 +874,7 @@ void stepSnake()
         }
 
         int score = 1000 - nearest * 8;
-        // Favour squares with room around them. Pure food-chasing walks into
-        // its own coils within a few lengths; this alone avoids most of it.
+        // Prefer squares with more open neighbours.
         for (uint8_t probe = 0; probe < 4; ++probe) {
             const uint8_t px = snakeWrap(nx + SnakeDx[probe], SnakeGridW);
             const uint8_t py = snakeWrap(ny + SnakeDy[probe], SnakeGridH);
@@ -914,7 +888,7 @@ void stepSnake()
         }
     }
 
-    if (bestDirection < 0) {  // boxed in
+    if (bestDirection < 0) {  // No valid move.
         resetSnake();
         return;
     }
@@ -932,8 +906,7 @@ void stepSnake()
         }
     }
 
-    // Clear the tail before writing the head, so a head landing on the square
-    // the tail just vacated stays marked as occupied.
+    // Clear the tail before marking the new head.
     if (!grew) snakeCellAt(tail.x, tail.y) = 0;
     snakeHeadIndex =
         static_cast<uint16_t>((snakeHeadIndex + SnakeMaxLength - 1) % SnakeMaxLength);
@@ -1027,9 +1000,7 @@ void resetFireworks()
 
 void explode(const Rocket &rocket)
 {
-    // A ring keeps its sparks on evenly spaced spokes at one speed; the other
-    // two scatter both angle and speed, which is what makes them read as
-    // filled bursts rather than another circle.
+    // Ring bursts use even spokes; other bursts vary angle and speed.
     const int requested = rocket.burst == BurstType::Ring ? 30 : 38;
     const float offset = static_cast<float>(randomBelow(628)) / 100.0f;
     int created = 0;
@@ -1095,7 +1066,7 @@ void drawFireworks(uint32_t now)
     for (Rocket &rocket : rockets) {
         if (!rocket.active) continue;
         rocket.y += rocket.velocity;
-        rocket.velocity += 0.03f;  // rockets slow as they climb
+        rocket.velocity += 0.03f;  // Upward velocity decays.
 
         const int x = static_cast<int>(rocket.x);
         const int y = static_cast<int>(rocket.y);
@@ -1143,10 +1114,7 @@ void drawFireworks(uint32_t now)
 
 // --------------------------------------------------------------- asteroids
 
-// After the Info-Orbs AsteroidsWidget: the ship flies itself, turning towards
-// the nearest rock, firing once it lines up and thrusting when the target is
-// far off. Angles are 8-bit turns so the shared sine table does the geometry;
-// only the aim needs atan2f, once per frame.
+// Autonomous asteroids scene using 8-bit turn angles.
 
 constexpr uint8_t AsteroidMax = 16;
 constexpr uint8_t BulletMax = 8;
@@ -1162,9 +1130,7 @@ constexpr uint8_t ShipInvincibleFrames = 54;
 const uint8_t AsteroidRadii[3] = {9, 6, 3};
 const float AsteroidSpeeds[3] = {0.32f, 0.52f, 0.78f};
 
-// Radius multipliers in percent, so each variant keeps a stable rocky outline
-// as it rotates. Neighbouring points stay within about 12% of each other:
-// alternating long and short radii reads as a star, not a rock.
+// Radius multipliers define stable asteroid outlines.
 const uint8_t AsteroidShapes[AsteroidShapeCount][AsteroidPoints] = {
     {100, 93, 76, 68, 75, 88, 98, 95},
     {82, 92, 100, 94, 80, 66, 72, 86},
@@ -1235,7 +1201,7 @@ inline float sinUnit(uint8_t angle)
     return sin8(angle) * (1.0f / 127.0f);
 }
 
-// Shortest signed separation on a torus.
+// Shortest signed separation on a wrapping axis.
 inline float wrapDelta(float delta, float span)
 {
     if (delta > span / 2) return delta - span;
@@ -1273,9 +1239,7 @@ void spawnAsteroidAt(float x, float y, uint8_t size, float baseVx, float baseVy)
 
 void spawnAsteroidFromEdge()
 {
-    // Anywhere clear of the ship. Spawning exactly on an edge would put a
-    // rock half off the panel from its very first frame, which on 128x64
-    // reads as a glitch rather than as something drifting in.
+    // Spawn away from the ship and display edges.
     for (int attempt = 0; attempt < 24; ++attempt) {
         const float x = static_cast<float>(randomBelow(ScreenW));
         const float y = static_cast<float>(randomBelow(ScreenH));
@@ -1320,7 +1284,7 @@ void resetAsteroids()
     ship.y = ScreenH / 2.0f;
     ship.vx = 0.0f;
     ship.vy = 0.0f;
-    ship.angle = 192;  // pointing up
+    ship.angle = 192;  // Up.
     ship.invincible = ShipInvincibleFrames;
     ship.thrusting = false;
 
@@ -1502,8 +1466,7 @@ void drawAsteroidAt(const Asteroid &rock, int originX, int originY)
     const int radius = AsteroidRadii[rock.size];
 
     if (rock.size == 2) {
-        // Three pixels across: an eight point polygon just collapses into
-        // noise at this size, so draw the fragment as a solid chip.
+        // Draw small fragments as solid chips.
         panel.drawFastHLine(originX - 1, originY, 3, color);
         panel.drawPixel(originX, originY - 1, color);
         panel.drawPixel(originX, originY + 1, color);
@@ -1593,8 +1556,7 @@ void drawAsteroidsScene()
                         panel.Color888(255, 250, 150));
     }
 
-    // Rocks and the ship are big enough that clipping them at the edge would
-    // read as a pop, so each is drawn again for whichever wrap it straddles.
+    // Draw wrapped copies for objects crossing an edge.
     for (const Asteroid &rock : asteroids) {
         if (!rock.active) continue;
         const int radius = AsteroidRadii[rock.size];
@@ -1622,8 +1584,7 @@ void drawAsteroidsScene()
 
 // -------------------------------------------------------------- transitions
 
-// Ordered 8x8 dither. Blacking out pixels above a rising threshold gives the
-// stippled fade every 8-bit demo used between parts.
+// Ordered 8×8 dither for scene transitions.
 const uint8_t Bayer8[64] = {
     0,  32, 8,  40, 2,  34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
     12, 44, 4,  36, 14, 46, 6,  38, 60, 28, 52, 20, 62, 30, 54, 22,
@@ -1716,7 +1677,7 @@ void buildPalettes()
     buildGradient(firePalette, FirePaletteSize, fireStops,
                   sizeof(fireStops) / sizeof(fireStops[0]));
 
-    // Wraps back to the first stop so palette cycling is seamless.
+    // Wrap to the first stop for continuous palette cycling.
     static const GradientStop plasmaStops[] = {
         {0, 255, 60, 60},    {42, 255, 190, 50},  {85, 90, 235, 110},
         {128, 60, 215, 235}, {170, 90, 110, 255}, {213, 220, 80, 240},
@@ -1725,7 +1686,7 @@ void buildPalettes()
     buildGradient(plasmaPalette, PlasmaPaletteSize, plasmaStops,
                   sizeof(plasmaStops) / sizeof(plasmaStops[0]));
 
-    // Head end bright, tail end dark, so the snake reads as having direction.
+    // Brighten the head and darken the tail.
     static const GradientStop snakeStops[] = {
         {0, 130, 250, 130},  {90, 60, 205, 95},
         {180, 30, 140, 70},  {255, 18, 85, 48},
@@ -1745,8 +1706,7 @@ void setup()
 
 void loop()
 {
-    // Nothing to do here: the panel refreshes itself and core 1 draws. This
-    // core is yours.
+    // Core 0 is available to the application.
     delay(1000);
 }
 
@@ -1779,8 +1739,7 @@ void loop1()
         return;
     }
 
-    // Drift-free pacing, resynchronising after an overrun instead of trying to
-    // catch up with a burst of frames.
+    // Resynchronise after an overrun.
     if (static_cast<int32_t>(now - nextFrameMs) > static_cast<int32_t>(FrameMs)) {
         nextFrameMs = now + FrameMs;
     } else {

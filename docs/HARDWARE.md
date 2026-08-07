@@ -1,22 +1,10 @@
 # Hardware
 
-## Verified configuration
+This library targets one 128×64, 1/32-scan HUB75 RGB panel with a
+DP3264S-compatible S-PWM driver chain, connected to a Pimoroni Interstate 75
+W with an RP2350. It drives one panel only and uses RGB444 output precision.
 
-| Item | Value |
-|---|---|
-| Controller | Pimoroni Interstate 75 W, RP2350 version |
-| Panel | 128x64 HUB75 RGB |
-| Scan | 1/32 |
-| Driver protocol | DP3264S-compatible S-PWM |
-| Colour depth | 4 bits per channel |
-| Chaining | one panel across, one panel down |
-
-The purchase reference is
-[AliExpress item 1005006187391340](https://www.aliexpress.com/item/1005006187391340.html).
-It is not a stable specification: marketplace listings may retain an item ID
-while the panel PCB or driver chips change.
-
-## Interstate 75 pin map
+## Connector signals
 
 | Signal | GPIO |
 |---|---:|
@@ -27,11 +15,15 @@ while the panel PCB or driver chips change.
 | LAT | 12 |
 | OE / ROW | 13 |
 
-The A-E pins must remain consecutive because the hardware mux writes all five
-bits in one PIO instruction.
+GPIO 6–10 must remain consecutive: the PIO row mux updates all five address
+bits in one instruction.
 
 ## Power
 
-Panel power requirements depend on content and brightness. Use wiring and a
-supply rated for the panel's peak current. Do not power a large bright matrix
-through a host computer USB port without confirming the current budget.
+Select a supply and wiring for the panel's peak current at the chosen
+brightness and content. Do not assume a host USB port can power the panel.
+
+## Panel selection
+
+Confirm the panel is 128×64, 1/32 scan, and DP3264S-compatible before use.
+Marketplace listings are purchase references, not electrical specifications.

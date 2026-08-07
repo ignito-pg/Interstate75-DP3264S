@@ -38,6 +38,6 @@ void setup1()
 
 void loop1()
 {
-    // No refresh loop is needed. PIO keeps the displayed frame stable.
+    // The PIO refresh engine retains the displayed frame.
     delay(1000);
 }
